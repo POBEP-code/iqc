@@ -2,7 +2,8 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {CATS,Lang,T} from '@/lib/i18n';
 import {S,key,useStore} from '@/lib/store';
-import {Article,Item,article,feed,newest,search} from '@/lib/wiki';
+import {Article,Item,Photo,article,feed,newest,search} from '@/lib/wiki';
+import {PHOTO_OVERRIDES} from '@/lib/photoConfig';
 import {countWords,setCachedWords,useWords} from '@/lib/words';
 
 function useAsync<X>(fn:()=>Promise<X>,deps:any[]){
@@ -86,13 +87,19 @@ function Profile({s,up,reset,t}:{s:S;up:(p:Partial<S>)=>void;reset:()=>void;t:TT
  const Seg=<V extends string>({v,o,set}:{v:V;o:[V,string][];set:(x:V)=>void})=><div className="f">{o.map(([k,n])=><button key={k} className={'chip'+(v===k?' on':'')} onClick={()=>set(k)}>{n}</button>)}</div>;
  return <div className="fade"><h1>{t.me}</h1>
   <div className="lbl">{t.name}</div><input className="in" value={s.name} onChange={e=>up({name:e.target.value})}/>
-  <div className="lbl">{t.lang}</div><Seg v={s.lang} o={[['uk','Українська'],['ru','Русский']]} set={(x:Lang)=>up({lang:x})}/>
+  <div className="lbl">{t.lang}</div><Seg v={s.lang} o={[['uk','Українська'],['pcm','Nigerian Pidgin']]} set={(x:Lang)=>up({lang:x})}/>
   <div className="lbl">{t.theme}</div><Seg v={s.theme} o={[['auto',t.auto],['light',t.light],['dark',t.dark]]} set={x=>up({theme:x})}/>
   <div className="lbl">{t.size}: {s.size}px</div><input type="range" min={15} max={26} value={s.size} onChange={e=>up({size:+e.target.value})} style={{width:'100%'}}/>
   <div className="lbl">{t.interests}</div><div className="f">{CATS.map(c=><button key={c.id} className={'chip'+(s.interests.includes(c.id)?' on':'')} onClick={()=>up({interests:s.interests.includes(c.id)?s.interests.filter(x=>x!==c.id):[...s.interests,c.id]})}>{c.i} {t.cat[c.id]}</button>)}</div>
   <div className="lbl">{t.stats}: {s.read.length}</div>
   <div className="f" style={{marginTop:24}}><button className="btn g" onClick={()=>confirm(t.sure)&&reset()}>{t.clear}</button></div>
   <p className="muted" style={{fontSize:12}}>{t.src}</p></div>;
+}
+
+function Fig({p,alt}:{p:Photo;alt:string}){
+ const[ok,setOk]=useState(true);if(!ok)return null;
+ return <figure className="fig"><img src={p.url} alt={alt} width={p.w} height={p.h} loading="lazy" decoding="async" onError={()=>setOk(false)}/>
+  <figcaption><a href={p.page} target="_blank" rel="noreferrer">{p.credit}</a> · {p.license}</figcaption></figure>;
 }
 
 function Reader({it,s,up,toggle,t,close,openOther}:{it:Item;s:S;up:(p:Partial<S>)=>void;toggle:(f:'fav'|'marks',i:Item,force?:boolean)=>void;t:TT;close:()=>void;openOther:(i:Item)=>void}){
@@ -110,6 +117,10 @@ function Reader({it,s,up,toggle,t,close,openOther}:{it:Item;s:S;up:(p:Partial<S>
  const ask=()=>{const w=qs.toLowerCase().split(/[^\p{L}\d]+/u).filter(x=>x.length>3).map(x=>x.slice(0,Math.max(4,x.length-2)));
   const sc=paras.map(p=>({p,n:w.filter(x=>p.toLowerCase().includes(x)).length})).filter(x=>x.n>0).sort((x,y)=>y.n-x.n).slice(0,2);setAns(sc.map(x=>x.p.length>420?x.p.slice(0,420)+'…':x.p))};
  const share=async()=>{const u=a.d?.url??location.href;try{if(navigator.share)await navigator.share({title:it.title,url:u});else{await navigator.clipboard.writeText(u);alert(t.copied)}}catch{}};
+
+ const ov=PHOTO_OVERRIDES[k];
+ const start=ov?ov.start:a.d?.photos[0];
+ const end=ov?ov.end:a.d?.photos[1];
  const wc=useMemo(()=>a.d?countWords(a.d.text):0,[a.d]);
  useEffect(()=>{if(a.d)setCachedWords(it.lang,it.title,wc)},[a.d,wc]); // eslint-disable-line
  return <div className={'art'+(rd?' reader':'')} ref={ref} onScroll={onScroll}>
@@ -120,18 +131,19 @@ function Reader({it,s,up,toggle,t,close,openOther}:{it:Item;s:S;up:(p:Partial<S>
    <button className="ib" onClick={share} title={t.share}>⎋</button></div>
   <div className="body" style={{fontSize:s.size}}>
    <Load st={a} t={t}>{d=><>
-    {d.img&&<img src={d.img} alt=""/>}<h1>{d.title}</h1>
+    {start&&<Fig p={start} alt={d.title}/>}<h1>{d.title}</h1>
     {!rd&&<div className="box">{fmt(wc,t)} · <a href={d.url} style={{color:'var(--ac)'}}>{t.src}</a>
      <div className="f">
       <button className="btn g" onClick={()=>setSum(!sum)}>{t.summary}</button>
-      {d.other?<button className="btn g" onClick={()=>openOther({title:d.other!.title,lang:d.other!.lang,cat:it.cat})}>{d.other.lang==='uk'?t.other:t.otherRu}</button>
-       :<a className="btn g" href={`https://translate.google.com/translate?sl=${d.lang}&tl=${d.lang==='uk'?'ru':'uk'}&u=${encodeURIComponent(d.url)}`} target="_blank" rel="noreferrer">{t.translate}</a>}
+      {d.other?<button className="btn g" onClick={()=>openOther({title:d.other!.title,lang:d.other!.lang,cat:it.cat})}>{d.other.lang==='uk'?t.toUk:t.toPcm}</button>
+       :d.lang==='pcm'?<a className="btn g" href={`https://translate.google.com/translate?sl=auto&tl=uk&u=${encodeURIComponent(d.url)}`} target="_blank" rel="noreferrer">{t.translate}</a>:null}
      </div>
      {sum&&<p>{summary}</p>}
      <div className="f"><input className="in" style={{fontSize:14,padding:'9px 12px'}} value={qs} placeholder={t.ask} onChange={e=>setQs(e.target.value)} onKeyDown={e=>e.key==='Enter'&&ask()}/><button className="btn" onClick={ask}>{t.askBtn}</button></div>
      {ans&&(ans.length?<><b>{t.ans}:</b>{ans.map((x,i)=><p key={i}>{x}</p>)}</>:<p>{t.noAns}</p>)}
     </div>}
     {blocks.map((b,i)=>'h' in b?(b.n===2?<h3 key={i} style={{fontSize:'1.2em'}}>{b.h}</h3>:<h4 key={i}>{b.h}</h4>):<p key={i}>{b.p}</p>)}
+    {end&&<Fig p={end} alt={d.title}/>}
     <div className="f"><button className={'btn'+(s.read.includes(k)?' g':'')} onClick={markRead}>{s.read.includes(k)?'✓ ':''}{s.read.includes(k)?t.read:t.markRead}</button></div>
    </>}</Load>
   </div></div>;

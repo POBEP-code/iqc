@@ -42,3 +42,7 @@ input.in{width:100%;padding:13px 16px;border-radius:14px;border:1px solid var(--
 .rm{position:absolute;top:8px;right:8px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-radius:99px;padding:6px 11px;font-size:12px;font-weight:600;color:var(--ac)}
 .tag{display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:99px;background:var(--ac2);color:var(--ac);margin-bottom:6px;font-weight:600}
 .bar{gap:2px}@media(max-width:380px){.fv{padding:6px 9px;font-size:12px}.ib{padding:8px 7px}}
+
+img{border-radius:12px}.card img,.hero img,.fc img{border-radius:0}
+.fig{margin:0 0 18px}.fig img{display:block;width:100%;height:auto;max-height:80vh;object-fit:contain;margin:0;border-radius:18px;border:1px solid var(--bd);background:var(--ac2);box-shadow:0 6px 24px color-mix(in srgb,var(--tx) 8%,transparent);animation:f .4s ease}
+.fig figcaption{font:11.5px/1.4 -apple-system,system-ui,sans-serif;color:var(--mu);margin-top:6px;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fig a{color:inherit}
