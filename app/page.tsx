@@ -3,6 +3,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {CATS,Lang,T} from '@/lib/i18n';
 import {S,key,useStore} from '@/lib/store';
 import {Article,Item,article,feed,newest,search} from '@/lib/wiki';
+import {countWords,setCachedWords,useWords} from '@/lib/words';
 
 function useAsync<X>(fn:()=>Promise<X>,deps:any[]){
  const[st,set]=useState<{d?:X;e?:boolean;l:boolean}>({l:true});const[n,setN]=useState(0);
@@ -13,17 +14,25 @@ type TT=(typeof T)['uk'];
 const catIcon=(c?:string)=>CATS.find(x=>x.id===c)?.i??'📖';
 const Img=({i}:{i:Item})=>i.img?<img src={i.img} alt="" loading="lazy"/>:<div className="ph">{catIcon(i.cat)}</div>;
 
+const fmt=(n:number,t:TT)=>`${n.toLocaleString(t.loc)} ${t.words} · ${Math.max(1,Math.round(n/200))} ${t.readTime}`;
+function Meta({i,t}:{i:Item;t:TT}){
+ const ref=useRef<HTMLDivElement>(null);const[seen,setSeen]=useState(false);
+ useEffect(()=>{const e=ref.current;if(!e)return;if(!('IntersectionObserver' in window)){setSeen(true);return}
+  const o=new IntersectionObserver(([x])=>{if(x.isIntersecting){setSeen(true);o.disconnect()}},{rootMargin:'200px'});o.observe(e);return()=>o.disconnect()},[]);
+ const n=useWords(i.lang,i.title,seen);
+ return <div className="meta" ref={ref}>{n===undefined?<span className="dots">…</span>:n===null?null:fmt(n,t)}</div>;
+}
 function Load<X>({st,t,children}:{st:ReturnType<typeof useAsync<X>>;t:TT;children:(d:X)=>React.ReactNode}){
  if(st.l)return <div className="sk"/>;
  if(st.e||!st.d)return <div className="muted">{t.err}<br/><button className="btn" onClick={st.retry}>{t.retry}</button></div>;
  return <>{children(st.d)}</>;
 }
-function HRow({items,open}:{items:Item[];open:(i:Item)=>void}){
- return <div className="hs">{items.map(i=><button key={key(i)} className="card" onClick={()=>open(i)}><Img i={i}/><div className="pad"><div className="t">{i.title}</div></div></button>)}</div>;
+function HRow({items,open,t}:{items:Item[];open:(i:Item)=>void;t:TT}){
+ return <div className="hs">{items.map(i=><button key={key(i)} className="card" onClick={()=>open(i)}><Img i={i}/><div className="pad"><div className="t">{i.title}</div><Meta i={i} t={t}/></div></button>)}</div>;
 }
 function List({items,open,t}:{items:Item[];open:(i:Item)=>void;t:TT}){
  if(!items.length)return <div className="muted">{t.none}</div>;
- return <>{items.map(i=><button key={key(i)} className="row" onClick={()=>open(i)}><Img i={i}/><div><div className="t">{i.title}</div><div className="ex">{i.extract}</div></div></button>)}</>;
+ return <>{items.map(i=><button key={key(i)} className="row" onClick={()=>open(i)}><Img i={i}/><div><div className="t">{i.title}</div><div className="ex">{i.extract}</div><Meta i={i} t={t}/></div></button>)}</>;
 }
 
 function Home({s,t,open,goCat,goProfile}:{s:S;t:TT;open:(i:Item)=>void;goCat:(c:string)=>void;goProfile:()=>void}){
@@ -38,13 +47,13 @@ function Home({s,t,open,goCat,goProfile}:{s:S;t:TT;open:(i:Item)=>void;goCat:(c:
  return <div className="fade">
   <h1>{s.name?`${t.hello}, ${s.name}`:t.app}</h1>
   <Load st={f} t={t}>{d=><>
-   {d.daily&&<><h2 style={{marginTop:0}}>{t.daily}</h2><button className="hero" onClick={()=>open(d.daily!)}><Img i={d.daily}/><div className="pad"><div className="t" style={{fontSize:20}}>{d.daily.title}</div><div className="ex">{d.daily.extract}</div></div></button></>}
+   {d.daily&&<><h2 style={{marginTop:0}}>{t.daily}</h2><button className="hero" onClick={()=>open(d.daily!)}><Img i={d.daily}/><div className="pad"><div className="t" style={{fontSize:20}}>{d.daily.title}</div><div className="ex">{d.daily.extract}</div><Meta i={d.daily} t={t}/></div></button></>}
    <h2>{t.forYou}</h2>
-   {rc.length?<Load st={rec} t={t}>{r=><HRow items={r} open={open}/>}</Load>:<div className="box">{t.pickInt}<div className="f"><button className="btn" onClick={goProfile}>{t.pick}</button></div></div>}
+   {rc.length?<Load st={rec} t={t}>{r=><HRow items={r} open={open} t={t}/>}</Load>:<div className="box">{t.pickInt}<div className="f"><button className="btn" onClick={goProfile}>{t.pick}</button></div></div>}
    <h2>{t.digest}</h2><Load st={dig} t={t}>{r=><List items={r} open={open} t={t}/>}</Load>
-   <h2>{t.popular}</h2><HRow items={d.popular} open={open}/>
+   <h2>{t.popular}</h2><HRow items={d.popular} open={open} t={t}/>
   </>}</Load>
-  <h2>{t.fresh}</h2><Load st={nw} t={t}>{r=><HRow items={r} open={open}/>}</Load>
+  <h2>{t.fresh}</h2><Load st={nw} t={t}>{r=><HRow items={r} open={open} t={t}/>}</Load>
   <h2>{t.cats}</h2><div className="grid">{CATS.map(c=><button key={c.id} className="cat" onClick={()=>goCat(c.id)}><span>{c.i}</span>{t.cat[c.id]}</button>)}</div>
  </div>;
 }
@@ -61,11 +70,16 @@ function Search({s,t,open,cat,setCat}:{s:S;t:TT;open:(i:Item)=>void;cat:string;s
  </div>;
 }
 
-function Saved({s,t,open}:{s:S;t:TT;open:(i:Item)=>void}){
- const[tab,setTab]=useState<'fav'|'marks'|'history'>('fav');
- return <div className="fade"><h1>{t.saved}</h1>
-  <div className="f">{(['fav','marks','history'] as const).map(k=><button key={k} className={'chip'+(tab===k?' on':'')} onClick={()=>setTab(k)}>{k==='fav'?t.fav:k==='marks'?t.marks:t.hist}</button>)}</div>
-  <List items={s[tab]} open={open} t={t}/></div>;
+function Favorites({s,t,open,toggle,goLib}:{s:S;t:TT;open:(i:Item)=>void;toggle:(f:'fav'|'marks',i:Item,force?:boolean)=>void;goLib:()=>void}){
+ const[tab,setTab]=useState<'fav'|'marks'|'history'>('fav');const[out,setOut]=useState('');
+ const rm=(i:Item)=>{if(out)return;setOut(key(i));setTimeout(()=>{toggle('fav',i,false);setOut('')},220)};
+ return <div className="fade"><h1>{t.fav}</h1>
+  <div className="f">{(['fav','marks','history'] as const).map(k=><button key={k} className={'chip'+(tab===k?' on':'')} onClick={()=>setTab(k)}>{k==='fav'?`★ ${t.fav}`:k==='marks'?t.marks:t.hist}{k==='fav'&&s.fav.length?` (${s.fav.length})`:''}</button>)}</div>
+  {tab==='fav'?(s.fav.length?<div className="fgrid">{s.fav.map(i=><div key={key(i)} className={'fc'+(out===key(i)?' out':'')}>
+     <button className="open" onClick={()=>open(i)}><Img i={i}/><div className="pad"><span className="tag">{(i.cat&&t.cat[i.cat])||t.general}</span><div className="t">{i.title}</div><Meta i={i} t={t}/></div></button>
+     <button className="rm" onClick={()=>rm(i)} aria-label={t.remove}>✕ {t.remove}</button></div>)}</div>
+   :<div className="muted"><div style={{fontSize:44}}>☆</div><p>{t.favEmpty}</p><button className="btn" onClick={goLib}>{t.toLib}</button></div>)
+  :<List items={s[tab]} open={open} t={t}/>}</div>;
 }
 
 function Profile({s,up,reset,t}:{s:S;up:(p:Partial<S>)=>void;reset:()=>void;t:TT}){
@@ -81,12 +95,12 @@ function Profile({s,up,reset,t}:{s:S;up:(p:Partial<S>)=>void;reset:()=>void;t:TT
   <p className="muted" style={{fontSize:12}}>{t.src}</p></div>;
 }
 
-function Reader({it,s,up,t,close,openOther}:{it:Item;s:S;up:(p:Partial<S>)=>void;t:TT;close:()=>void;openOther:(i:Item)=>void}){
+function Reader({it,s,up,toggle,t,close,openOther}:{it:Item;s:S;up:(p:Partial<S>)=>void;toggle:(f:'fav'|'marks',i:Item,force?:boolean)=>void;t:TT;close:()=>void;openOther:(i:Item)=>void}){
  const a=useAsync(()=>article(it.lang,it.title),[key(it)]);
  const[rd,setRd]=useState(false);const[sum,setSum]=useState(false);const[qs,setQs]=useState('');const[ans,setAns]=useState<string[]|null>(null);
  const ref=useRef<HTMLDivElement>(null);const k=key(it);
  const has=(L:Item[])=>L.some(x=>key(x)===k);
- const tog=(f:'fav'|'marks')=>up({[f]:has(s[f])?s[f].filter(x=>key(x)!==k):[{...it,extract:undefined},...s[f]]} as Partial<S>);
+
  useEffect(()=>{up({history:[{...it,extract:undefined},...s.history.filter(x=>key(x)!==k)].slice(0,100)})},[k]); // eslint-disable-line
  const markRead=()=>!s.read.includes(k)&&up({read:[...s.read,k]});
  const onScroll=()=>{const e=ref.current!;if(e.scrollTop+e.clientHeight>=e.scrollHeight-80&&a.d)markRead()};
@@ -96,17 +110,18 @@ function Reader({it,s,up,t,close,openOther}:{it:Item;s:S;up:(p:Partial<S>)=>void
  const ask=()=>{const w=qs.toLowerCase().split(/[^\p{L}\d]+/u).filter(x=>x.length>3).map(x=>x.slice(0,Math.max(4,x.length-2)));
   const sc=paras.map(p=>({p,n:w.filter(x=>p.toLowerCase().includes(x)).length})).filter(x=>x.n>0).sort((x,y)=>y.n-x.n).slice(0,2);setAns(sc.map(x=>x.p.length>420?x.p.slice(0,420)+'…':x.p))};
  const share=async()=>{const u=a.d?.url??location.href;try{if(navigator.share)await navigator.share({title:it.title,url:u});else{await navigator.clipboard.writeText(u);alert(t.copied)}}catch{}};
- const mins=a.d?Math.max(1,Math.round(a.d.text.split(/\s+/).length/200)):0;
+ const wc=useMemo(()=>a.d?countWords(a.d.text):0,[a.d]);
+ useEffect(()=>{if(a.d)setCachedWords(it.lang,it.title,wc)},[a.d,wc]); // eslint-disable-line
  return <div className={'art'+(rd?' reader':'')} ref={ref} onScroll={onScroll}>
   <div className="bar"><button className="ib" onClick={close} aria-label={t.back}>‹</button><div className="sp"/>
    <button className={'ib'+(rd?' on':'')} onClick={()=>setRd(!rd)} title={t.reader}>👓</button>
-   <button className={'ib'+(has(s.fav)?' on':'')} onClick={()=>tog('fav')}>{has(s.fav)?'♥':'♡'}</button>
-   <button className={'ib'+(has(s.marks)?' on':'')} onClick={()=>tog('marks')}>🔖</button>
+   <button className={'fv'+(has(s.fav)?' on':'')} onClick={()=>toggle('fav',it)} aria-pressed={has(s.fav)}><b key={String(has(s.fav))}>{has(s.fav)?'★':'☆'}</b>{has(s.fav)?t.inFav:t.addFav}</button>
+   <button className={'ib'+(has(s.marks)?' on':'')} onClick={()=>toggle('marks',it)} title={t.marks}>🔖</button>
    <button className="ib" onClick={share} title={t.share}>⎋</button></div>
   <div className="body" style={{fontSize:s.size}}>
    <Load st={a} t={t}>{d=><>
     {d.img&&<img src={d.img} alt=""/>}<h1>{d.title}</h1>
-    {!rd&&<div className="box">{mins} {t.min} · <a href={d.url} style={{color:'var(--ac)'}}>{t.src}</a>
+    {!rd&&<div className="box">{fmt(wc,t)} · <a href={d.url} style={{color:'var(--ac)'}}>{t.src}</a>
      <div className="f">
       <button className="btn g" onClick={()=>setSum(!sum)}>{t.summary}</button>
       {d.other?<button className="btn g" onClick={()=>openOther({title:d.other!.title,lang:d.other!.lang,cat:it.cat})}>{d.other.lang==='uk'?t.other:t.otherRu}</button>
@@ -123,7 +138,7 @@ function Reader({it,s,up,t,close,openOther}:{it:Item;s:S;up:(p:Partial<S>)=>void
 }
 
 export default function Page(){
- const{s,up,reset,ready}=useStore();const t=T[s.lang];
+ const{s,up,reset,toggle,ready}=useStore();const t=T[s.lang];
  const[tab,setTab]=useState<'home'|'search'|'saved'|'me'>('home');const[cat,setCat]=useState('');
  const[stack,setStack]=useState<Item[]>([]);const cur=stack[stack.length-1];
  useEffect(()=>{const d=document.documentElement;d.dataset.theme=s.theme;d.lang=s.lang;document.title=t.app},[s.theme,s.lang,t.app]);
@@ -131,15 +146,15 @@ export default function Page(){
  const open=useCallback((i:Item)=>setStack(x=>[...x,i]),[]);
  const withCat=(i:Item)=>i.cat||!cat?i:{...i,cat};
  if(!ready)return null;
- const tabs:[typeof tab,string,string][]=[['home','🏠',t.home],['search','🔍',t.search],['saved','♥',t.saved],['me','👤',t.me]];
+ const tabs:[typeof tab,string,string][]=[['home','🏠',t.home],['search','🔍',t.search],['saved','★',t.fav],['me','👤',t.me]];
  return <>
   <main className="app">
    {tab==='home'&&<Home s={s} t={t} open={open} goCat={c=>{setCat(c);setTab('search')}} goProfile={()=>setTab('me')}/>}
    {tab==='search'&&<Search s={s} t={t} open={i=>open(withCat(i))} cat={cat} setCat={setCat}/>}
-   {tab==='saved'&&<Saved s={s} t={t} open={open}/>}
+   {tab==='saved'&&<Favorites s={s} t={t} open={open} toggle={toggle} goLib={()=>{setCat('');setTab('search')}}/>}
    {tab==='me'&&<Profile s={s} up={up} reset={reset} t={t}/>}
   </main>
   <nav className="tabs">{tabs.map(([k,i,n])=><button key={k} className={tab===k?'on':''} onClick={()=>setTab(k)}><i>{i}</i>{n}</button>)}</nav>
-  {cur&&<Reader key={cur.lang+cur.title+stack.length} it={cur} s={s} up={up} t={t} close={()=>setStack(x=>x.slice(0,-1))} openOther={i=>setStack(x=>[...x.slice(0,-1),i])}/>}
+  {cur&&<Reader key={cur.lang+cur.title+stack.length} it={cur} s={s} up={up} toggle={toggle} t={t} close={()=>setStack(x=>x.slice(0,-1))} openOther={i=>setStack(x=>[...x.slice(0,-1),i])}/>}
  </>;
 }

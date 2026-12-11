@@ -31,3 +31,14 @@ input.in{width:100%;padding:13px 16px;border-radius:14px;border:1px solid var(--
 .f{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.lbl{font-weight:600;margin:18px 0 6px;font-size:14px;color:var(--mu)}
 .muted{color:var(--mu);text-align:center;padding:30px 0}.sk{height:110px;border-radius:16px;background:var(--ac2);animation:p 1.2s infinite alternate}@keyframes p{to{opacity:.4}}
 .reader .bar{opacity:.0;transition:.2s}.reader .bar:hover,.reader .bar:focus-within{opacity:1}
+
+.meta{font-size:12px;color:var(--mu);margin-top:6px;min-height:16px}.dots{opacity:.6;animation:p 1s infinite alternate}
+.fv{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:99px;border:1px solid var(--bd);background:var(--card);font-size:13px;font-weight:600;white-space:nowrap;transition:background .2s,color .2s,border-color .2s}
+.fv.on{background:var(--ac2);color:var(--ac);border-color:var(--ac)}.fv b{display:inline-block;font-weight:400;font-size:16px;line-height:1;animation:pop .35s ease}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
+.fgrid{display:grid;gap:12px;grid-template-columns:1fr}@media(min-width:560px){.fgrid{grid-template-columns:1fr 1fr}}
+.fc{position:relative;background:var(--card);border:1px solid var(--bd);border-radius:16px;overflow:hidden;transition:opacity .22s,transform .22s;animation:f .3s ease}.fc.out{opacity:0;transform:scale(.96)}
+.fc .open{display:block;width:100%;text-align:left}.fc img,.fc .ph{display:flex;width:100%;height:120px;object-fit:cover;border-radius:0;font-size:28px}
+.rm{position:absolute;top:8px;right:8px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-radius:99px;padding:6px 11px;font-size:12px;font-weight:600;color:var(--ac)}
+.tag{display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:99px;background:var(--ac2);color:var(--ac);margin-bottom:6px;font-weight:600}
+.bar{gap:2px}@media(max-width:380px){.fv{padding:6px 9px;font-size:12px}.ib{padding:8px 7px}}
